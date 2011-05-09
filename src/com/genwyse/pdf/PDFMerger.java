@@ -1,9 +1,11 @@
 package com.genwyse.pdf;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 
 import org.apache.log4j.Logger;
 
@@ -28,15 +30,18 @@ public class PDFMerger {
   
   private int totalPages = 0;
   private int lastPage = 0;
-  String pageFormat = "";
-  int fontSize = 9;
-  BaseFont pageFont = null;
+  private String pageFormat = "";
+  private int fontSize = 9;
+  private BaseFont pageFont = null;
   private boolean mergerOK = false;
-  FileOutputStream outputStream = null;
-  File outFile = null;
-  int bookmarkShow = 0;
+  private OutputStream outputStream = null;
+  //private File outFile = null;
+  private int bookmarkShow = 0;
+  private boolean pdfOK = true;
+  private String outPath;
   
   public boolean isOpen () { return mergerOK; }
+  public boolean isOK () { return pdfOK; }
   
   public PDFMerger (File out_file, int bookmark_show)
   {
@@ -44,12 +49,29 @@ public class PDFMerger {
   }
   
   public PDFMerger (File out_file, String page_format, String font_path, int font_size, int bookmark_show) {
-    document = new Document();
-    outFile = out_file;
-    bookmarkShow = bookmark_show;
-    String out_path = outFile.getAbsolutePath();
     try {
-      outputStream = new FileOutputStream(out_path);
+      outPath = out_file.getAbsolutePath();
+      init (new FileOutputStream(outPath), page_format, font_path, font_size, bookmark_show);
+    } catch (FileNotFoundException e) {
+      logger.error("Impossible de créer le fichier PDF " + outPath + ": "+e.getMessage());
+    }
+  }
+  
+  public PDFMerger (String out_name, OutputStream out_stream, String page_format, String font_path, int font_size, int bookmark_show) {
+    outPath = out_name;
+    init (out_stream, page_format, font_path, font_size, bookmark_show);
+  }
+  
+  public PDFMerger (String out_name, ByteArrayOutputStream result_bytes, String page_format, String font_path, int font_size, int bookmark_show) {
+    outPath = out_name;
+    init (result_bytes, page_format, font_path, font_size, bookmark_show);
+  }
+    
+  private void init (OutputStream out_stream, String page_format, String font_path, int font_size, int bookmark_show) {
+    document = new Document();
+    bookmarkShow = bookmark_show;
+    try {
+      outputStream = out_stream;
       writer = PdfWriter.getInstance(document, outputStream);
       
       writer.setPdfVersion(PdfWriter.PDF_VERSION_1_4);
@@ -62,8 +84,6 @@ public class PDFMerger {
       document.open();
       
       mergerOK = true;
-    } catch (FileNotFoundException e) {
-      logger.error("Impossible de créer le fichier PDF " + out_path + ": "+e.getMessage());
     } catch (DocumentException e) {
       logger.error("Erreur de la bibliothèque PDF: " + e.getMessage());
     }
@@ -90,15 +110,31 @@ public class PDFMerger {
 
   public boolean checkFile (File f)
   {
-    PdfReader in_reader;
+    String file_path = f.getAbsolutePath();
     try {
-      in_reader = new PdfReader(f.getAbsolutePath());
-      totalPages += in_reader.getNumberOfPages();
-      in_reader.close();
+      PdfReader in_reader = new PdfReader(file_path);
+      return checkFile(in_reader, file_path);
     } catch (IOException e) {
-      logger.error("Problème de lecture du fichier "+f.getAbsolutePath()+":"+e.getMessage());
+      logger.error("Problème de lecture du fichier "+file_path+":"+e.getMessage());
       return false;
     }
+  }
+  
+  public boolean checkFile (byte [] f, String file_path)
+  {
+    try {
+      PdfReader in_reader = new PdfReader(f);
+      return checkFile(in_reader, file_path);
+    } catch (IOException e) {
+      logger.error("Problème de lecture du fichier "+file_path+":"+e.getMessage());
+      return false;
+    }
+  }
+  
+  public boolean checkFile (PdfReader in_reader, String file_path)
+  {
+    totalPages += in_reader.getNumberOfPages();
+    in_reader.close();
     return true;
   }
   
@@ -114,10 +150,32 @@ public class PDFMerger {
   
   public boolean add(File f, String bookmark_text)
   {
-    int in_page = 0;
     PdfReader in_reader;
     try {
       in_reader = new PdfReader(f.getAbsolutePath());
+      return add (in_reader, bookmark_text, f.getAbsolutePath());
+    } catch (IOException e) {
+      logger.error("Erreur dans le traitement du fichier " + f.getAbsolutePath() + ": "+e.getMessage());
+      return false;
+    }
+  }
+  
+  public boolean add(byte [] f, String bookmark_text, String file_ref)
+  {
+    PdfReader in_reader;
+    try {
+      in_reader = new PdfReader(f);
+      return add (in_reader, bookmark_text, file_ref);
+    } catch (IOException e) {
+      logger.error("Erreur dans le traitement du fichier " + file_ref + ": "+e.getMessage());
+      return false;
+    }
+  }
+
+  public boolean add(PdfReader in_reader, String bookmark_text, String file_ref)
+  {
+    int in_page = 0;
+    try {
       PdfContentByte out_content = writer.getDirectContent();
       Document document = out_content.getPdfDocument();
       PdfOutline outline_root = out_content.getRootOutline();
@@ -154,9 +212,8 @@ public class PDFMerger {
         }
       }
       in_reader.close();
-    } catch (IOException e) {
-      // TODO Auto-generated catch block
-      logger.error("Erreur dans le traitement du fichier " + f.getAbsolutePath() + ": "+e.getMessage());
+    } catch (Exception e) {
+      logger.error("Erreur dans le traitement du fichier " + file_ref + ": "+e.getMessage());
       return false;
     }
     return true;
@@ -170,8 +227,7 @@ public class PDFMerger {
       outputStream.close();
       return true;
     } catch (IOException e) {
-      // TODO Auto-generated catch block
-      logger.error("Erreur dans la production du fichier " + outFile.getAbsolutePath() + ": "+e.getMessage());
+      logger.error("Erreur dans la production du fichier " + outPath + ": "+e.getMessage());
       return false;
     }
 

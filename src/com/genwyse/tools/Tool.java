@@ -59,9 +59,11 @@ public abstract class Tool {
   protected static final String propLocale = "locale";
   protected static final String propLogPrefix = "log-prefix";
   protected static final String propViewType = "view.type";
+  protected static final String propForceError = "force-error";
 
   static protected Parameters classParameters = new Parameters (new Parameter[] {
-    new Parameter (propLogPrefix, false, "", "Préfixe des logs", false),
+      new Parameter (propLogPrefix, false, "", "Préfixe des logs", false),
+      new Parameter (propForceError, false, "", "Force la génération d'une erreur pour test", false, 0, "-", null),
   });
   
   // Exemple dans une classe dérivée :
@@ -307,16 +309,27 @@ public abstract class Tool {
         tool.execute ();
       }
     } catch (IOException e) {
+      tool.errorCount++;
       e.printStackTrace();
     } catch (InstantiationException e) {
+      tool.errorCount++;
       e.printStackTrace();
     } catch (IllegalAccessException e) {
+      tool.errorCount++;
       e.printStackTrace();
     } catch (ToolException e) {
       tool.errorCount++;
       throw e;
+    } catch (Exception e) {
+      tool.errorCount++;
+      e.printStackTrace();
     }
     finally {
+      // Pour forcer une erreur en test d'intégration
+      if (tool.getBooleanProperty(propForceError)) {
+        logger.error("Erreur forcée par "+propForceError);
+        tool.errorCount++;
+      }
       logger.info(tool.getLogPrefix() + "Fin du traitement " + fmt.format(new Date()));
       if (tool.errorCount==0) {
         logger.info(tool.getLogPrefix() + "OK");

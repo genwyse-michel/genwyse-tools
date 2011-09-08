@@ -92,12 +92,12 @@ public class PDFToolkit extends Tool {
       new Parameter (propPageFormat, false, "Page %d/%d", 
           "Format du numéro de page\n" +
           "       Valeurs possibles pour les paramètres du format (rang, identifiant):\n" +
-          "         1 ${page}: numéro de page final\n" +
-          "         2 ${total}: nombre de pages\n" +
-          "         3 ${file}: fichier d'entrée\n" +
-          "         4 ${file-page}: numéro de page en entrée\n" +
-          "         5 ${h}: handle du fichier\n" +
-          "         6 ${num}: numéro du fragment\n" +
+          "         1 {page}: numéro de page final\n" +
+          "         2 {total}: nombre de pages\n" +
+          "         3 {file}: fichier d'entrée\n" +
+          "         4 {file-page}: numéro de page en entrée\n" +
+          "         5 {h}: handle du fichier\n" +
+          "         6 {num}: numéro du fragment\n" +
           "       Exemple: Page %d (%{num}d.%{file-page}d) => Page 123 (4.10)"
           , true, 1, "-", null),
       new Parameter (propNumbering, false, "false", "Génère les numéro de page", true, 0, "-", null),
@@ -254,7 +254,7 @@ public class PDFToolkit extends Tool {
       if (file_handle == null) {
         file_handle = "";
         // Prendre le fichier suivant
-        file_path = filesByRank[num_file];
+        file_path = filesByRank[num_file-1];
       }
       else {
         // Prendre le fichier avec ce handle

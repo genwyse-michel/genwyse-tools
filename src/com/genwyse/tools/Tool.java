@@ -8,9 +8,14 @@ import java.io.Serializable;
 import java.io.StringBufferInputStream;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.Enumeration;
+import java.util.Iterator;
 import java.util.LinkedList;
+import java.util.List;
+import java.util.ListIterator;
 import java.util.Locale;
 import java.util.Properties;
 
@@ -22,6 +27,8 @@ import net.docubase.rheatoolkit.RheaToolkit;
 import net.docubase.rheatoolkit.RheaToolkitException;
 */
 import org.apache.log4j.Logger;
+
+import com.genwyse.pdf.PDFToolkit;
 
 public abstract class Tool {
 
@@ -63,6 +70,13 @@ public abstract class Tool {
   //      new Parameter[] {
   //        ...
   //      }};
+  //   public void execute() throws ToolException {
+  //     ...
+  //   }
+  //   public static void main(String[] args) {
+  //     main (Xxxxx.class, Xxxxx.classParameters, args);
+  //   }
+
 
   public void readConfig (String config_path) throws IOException {
     configPath = config_path;
@@ -75,26 +89,33 @@ public abstract class Tool {
     else {
       stream = this.getClass().getClassLoader().getResourceAsStream(config_path);
     }
-    properties.load(stream);
+    if (stream!=null) {
+      properties.load(stream);
+    }
+    else {
+      logger.info("Pas de fichier de propriétés "+config_path);
+    }
   }
   
 	public boolean processArgs (String[] args) throws IOException {
 	  boolean res = true;
-	  for (int i=0; i<args.length; i++) {
-	    String arg = args[i];
-	    if ("-conf".equals(arg) && i+1<args.length) {
+	  List<String> args_collection = Arrays.asList(args);
+	  for (ListIterator<String> i=args_collection.listIterator(); i.hasNext();) {
+	    String arg = i.next();
+	    if ("-conf".equals(arg) && i.hasNext()) {
 	      // Lire la config
-	      String conf_path = args[++i];
+	      String conf_path = i.next();
 	      readConfig(conf_path);
 	    }
 	    else if (toolParameters.findOption(arg)!=null) {
         Parameter p = toolParameters.findOption(arg);
         String prop_name = p.getPropertyName();
-        properties.setProperty(prop_name, args[++i]);
+        String property_value = p.parseValue(i, toolParameters);
+        properties.setProperty(prop_name, property_value);
       }
 	    else if ("-help".equals(arg)) {
 	      boolean help_all = false;
-	      if (i+1<args.length && "all".equals(args[++i])) {
+	      if (i.hasNext() && "all".equals(i.next())) {
 	        help_all = true;
 	      }
 	      help (help_all);
@@ -115,16 +136,24 @@ public abstract class Tool {
     Enumeration<Parameter> e = toolParameters.elements();
     while (e.hasMoreElements()) {
       Parameter p = e.nextElement();
+      String pn = p.getPropertyName();
+      String pv = properties.getProperty(pn);
       if (p.isMandatory()) {
         // Vérifie si la valeur est renseignée
-        String pn = p.getPropertyName();
-        String pv = properties.getProperty(pn);
-        if (properties.getProperty(pn)==null) {
+        if (pv==null) {
           String mess = "La propriété "+pn + " n'est pas renseignée.";
           throw new ToolException (mess);
         }
-        logger.debug(logPrefix+pn+"="+pv);
       }
+      if (pv!=null) {
+        logger.debug(logPrefix+pn+"="+pv);
+        // Vérifie si la valeur est OK
+        if (!p.checkValue(pv)) {
+          String mess = "La propriété "+pn + " a une valeur non prévue:"+pv;
+          throw new ToolException (mess);
+        }
+      }
+      
     }
 
 	  return ok;
@@ -185,6 +214,12 @@ public abstract class Tool {
       }
     }
 	}
+	
+	public Parameter getParameter (String param_name)
+	{
+	  return classParameters.findProperty(param_name);
+	}
+	
 	public boolean initialize (String [] args) throws ToolException, IOException {
     if (args!=null) {
       processArgs(args);
@@ -238,6 +273,17 @@ public abstract class Tool {
     }
   }
   
+  public float getFloatProperty(String pn)
+  {
+    String prop_text = getProperty(pn);
+    if (prop_text==null) {
+      return 0;
+    }
+    else {
+      return Float.parseFloat(prop_text);
+    }
+  }
+  
   public String getLogPrefix() {
     return logPrefix;
   }
@@ -248,7 +294,8 @@ public abstract class Tool {
 
   abstract public void execute () throws ToolException;
   
-	public static void main(Class<?> tool_class, Parameters tool_parameters, String[] args) {
+	public static void main(Class<?> tool_class, Parameters tool_parameters, String[] args) throws ToolException
+	{
     DateFormat fmt = new SimpleDateFormat("yyyy-MM-dd hh:mm:ss");
     Tool tool = null;
     try {
@@ -261,12 +308,13 @@ public abstract class Tool {
       }
     } catch (IOException e) {
       e.printStackTrace();
-    } catch (ToolException e) {
-      e.printStackTrace();
     } catch (InstantiationException e) {
       e.printStackTrace();
     } catch (IllegalAccessException e) {
       e.printStackTrace();
+    } catch (ToolException e) {
+      tool.errorCount++;
+      throw e;
     }
     finally {
       logger.info(tool.getLogPrefix() + "Fin du traitement " + fmt.format(new Date()));
@@ -280,6 +328,10 @@ public abstract class Tool {
 	}
 	
   public static void main(String[] args) {
-    main (Tool.class, Tool.classParameters, args);
+    try {
+      main (Tool.class, Tool.classParameters, args);
+    } catch (ToolException e) {
+      e.printStackTrace();
+    }
   }
 }

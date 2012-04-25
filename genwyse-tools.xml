@@ -2,8 +2,9 @@
 <project default="create_run_jar" name="Create Runnable Jar for Project Genwyse Tools with Jar-in-Jar Loader">
     <!--this file was created by Eclipse Runnable JAR Export Wizard-->
     <!--ANT 1.7 is required                                        -->
+  <property name="version" value="1.1"/>
     <target name="create_run_jar">
-        <jar destfile="C:/Projets/Esthi/workspace/Genwyse Tools/dist/jpdftk.jar">
+        <jar destfile="dist/genwyse-tools-${version}.jar">
             <manifest>
                 <attribute name="Main-Class" value="org.eclipse.jdt.internal.jarinjarloader.JarRsrcLoader"/>
                 <attribute name="Rsrc-Main-Class" value="com.genwyse.pdf.PDFToolkit"/>
@@ -11,10 +12,10 @@
                 <attribute name="Rsrc-Class-Path" value="./ log4j-1.2.15.jar iText-5.0.0.jar iText-tools.jar"/>
             </manifest>
             <zipfileset src="jar-in-jar-loader.zip"/>
-            <fileset dir="C:/Projets/Esthi/workspace/Genwyse Tools/build"/>
-            <zipfileset dir="C:\Projets\Esthi\workspace\Genwyse Tools\lib" includes="log4j-1.2.15.jar"/>
-            <zipfileset dir="C:\Projets\Esthi\workspace\Genwyse Tools\lib" includes="iText-5.0.0.jar"/>
-            <zipfileset dir="C:\Projets\Esthi\workspace\Genwyse Tools\lib" includes="iText-tools.jar"/>
+            <fileset dir="build"/>
+            <zipfileset dir="lib" includes="log4j-1.2.15.jar"/>
+            <zipfileset dir="lib" includes="iText-5.0.0.jar"/>
+            <zipfileset dir="lib" includes="iText-tools.jar"/>
         </jar>
     </target>
 </project>

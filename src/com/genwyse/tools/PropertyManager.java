@@ -13,4 +13,9 @@ public class PropertyManager {
 		props.reloadProperties();
 		return props;
 	}
+	public static Properties getRessourceProperties (Class<?> clazz, String prop_path) {
+		Properties props = new RessourceProperties(clazz, prop_path);
+		props.reloadProperties();
+		return props;
+	}
 }

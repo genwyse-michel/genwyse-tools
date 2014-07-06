@@ -17,6 +17,9 @@ public class RessourceProperties extends Properties {
 	
 	private static File findFile (Class<?> clazz, String prop_path) {
 		URL location = clazz.getResource(prop_path);
+		if (location==null) {
+		  location = ClassLoader.getSystemResource(prop_path);
+		}
 		if (location!=null) {
 			return new File (location.getPath());
 		}

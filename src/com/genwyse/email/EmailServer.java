@@ -88,5 +88,11 @@ public class EmailServer {
     Email email = new Email(getSMTPSession(), from, to, subject);
     return email;
   }
+  
+  public Email createEmail(String from, String[] to, String[] cc, String[] bcc, String subject) throws MessagingException
+  {
+    Email email = new Email(getSMTPSession(), from, to, cc, bcc, subject);
+    return email;
+  }
 }
 

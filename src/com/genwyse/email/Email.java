@@ -15,7 +15,9 @@ import org.apache.commons.lang3.StringEscapeUtils;
 public class Email {
   private MimeMessage msg;
   private String emailFrom;
-  private InternetAddress[] emailToAddresses;
+  private InternetAddress[] emailToAddresses = null;
+  private InternetAddress[] emailCcAdresses = null;
+  private InternetAddress[] emailBccAdresses = null;
   private String emailSubject;
   javax.mail.Multipart multipartContent;
 
@@ -25,22 +27,47 @@ public class Email {
   }
   
   public Email (javax.mail.Session session, String from_user, String[] to_users, String email_subject) throws MessagingException {
+    this(session, from_user, to_users, null, null, email_subject);
+  }
+  
+  public Email (javax.mail.Session session, String from_user, String[] to_users, String[] cc_users, String[] bcc_users, String email_subject) throws MessagingException {
 
     msg = new MimeMessage(session);
     emailFrom = from_user;
-    emailToAddresses = new InternetAddress[to_users.length];
-    for (int i=0; i<to_users.length; i++) {
-      emailToAddresses[i] = new InternetAddress(to_users[i]);
+    if (to_users!=null) {
+      emailToAddresses = makeAddresses(to_users);
+    }
+    if (cc_users!=null) {
+      emailCcAdresses = makeAddresses(cc_users);
+    }
+    if (bcc_users!=null) {
+      emailBccAdresses = makeAddresses(bcc_users);
     }
     emailSubject = email_subject;
     
-    
     msg.setFrom(new InternetAddress(emailFrom));
-    msg.setRecipients(javax.mail.Message.RecipientType.TO, emailToAddresses);
+    
+    if (emailToAddresses!=null && emailToAddresses.length>0) {
+      msg.setRecipients(javax.mail.Message.RecipientType.TO, emailToAddresses);
+    }
+    if (emailCcAdresses!=null && emailCcAdresses.length>0) {
+      msg.setRecipients(javax.mail.Message.RecipientType.CC, emailCcAdresses);
+    }
+    if (emailBccAdresses!=null && emailBccAdresses.length>0) {
+      msg.setRecipients(javax.mail.Message.RecipientType.BCC, emailBccAdresses);
+    }
     msg.setSubject(emailSubject);
     msg.setSentDate(new java.util.Date());
     
     multipartContent = new MimeMultipart();
+  }
+  
+  private InternetAddress[] makeAddresses(String[] users) throws AddressException {
+    InternetAddress[] addresses = new InternetAddress[users.length];
+    for (int i=0; i<users.length; i++) {
+      addresses[i] = new InternetAddress(users[i]);
+    }
+    return addresses;
   }
   
   public void addContent(String text) throws MessagingException
@@ -76,5 +103,6 @@ public class Email {
     msg.setContent(multipartContent);
     javax.mail.Transport.send(msg);
   }
+  
 }
 

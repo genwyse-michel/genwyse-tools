@@ -70,7 +70,7 @@ public class EmailServer {
     }
   }
   
-  private javax.mail.Session getSMTPSession()
+  protected javax.mail.Session getSMTPSession()
   {
     if (session==null) {
       session = javax.mail.Session.getInstance(props,auth);
@@ -83,16 +83,26 @@ public class EmailServer {
     return session; 
   }
   
+  // Nouvelle interface
+  public Email createEmail (String from)
+  {
+    return new Email(this, from);
+  }
+
+  
+  // Ancienne interfacte
+  @Deprecated
   public Email createEmail(String from, String to, String subject) throws MessagingException
   {
     Email email = new Email(getSMTPSession(), from, to, subject);
     return email;
   }
   
+  @Deprecated
   public Email createEmail(String from, String[] to, String[] cc, String[] bcc, String subject) throws MessagingException
   {
-    Email email = new Email(getSMTPSession(), from, to, cc, bcc, subject);
-    return email;
+	return new Email(getSMTPSession(), from, to, cc, bcc, subject);
   }
+  
 }
 

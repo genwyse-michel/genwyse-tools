@@ -2,6 +2,8 @@ package com.genwyse.email;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.LinkedList;
+import java.util.List;
 
 import javax.mail.MessagingException;
 import javax.mail.internet.AddressException;
@@ -13,50 +15,215 @@ import javax.mail.internet.MimeMultipart;
 import org.apache.commons.lang3.StringEscapeUtils;
 
 public class Email {
+  // Remarque: la création d'un message (MimeMessage) nécessite d'avoir une session.
   private MimeMessage msg;
   private String emailFrom;
-  private InternetAddress[] emailToAddresses = null;
-  private InternetAddress[] emailCcAdresses = null;
-  private InternetAddress[] emailBccAdresses = null;
+  private List<String> toReceivers = new LinkedList<String>();
+  private List<String> ccReceivers = new LinkedList<String>();
+  private List<String> bccReceivers = new LinkedList<String>();
+  
+  //private InternetAddress[] emailToAddresses = null;
+  //private InternetAddress[] emailCcAdresses = null;
+  //private InternetAddress[] emailBccAdresses = null;
   private String emailSubject;
   javax.mail.Multipart multipartContent;
 
+  // Nouvelle interface
+  public Email (EmailServer server, String fromUser) {
+	  msg = new MimeMessage(server.getSMTPSession());
+	  emailFrom = fromUser;
+    multipartContent = new MimeMultipart();
+  }
   
+  public void addTo(String user) {
+    toReceivers.add(user);
+  }
+  public void addTo(String[] users) {
+    for (String user: users) {
+      addTo(user);
+    }
+  }
+  
+  public void addCc(String user) {
+    ccReceivers.add(user);
+  }
+  public void addCc(String[] users) {
+    for (String user: users) {
+      addCc(user);
+    }
+  }
+  
+  public void addBcc(String user) {
+    bccReceivers.add(user);
+  }
+  public void addBcc(String[] users) {
+    for (String user: users) {
+      addBcc(user);
+    }
+  }
+  
+  public void setSubject(String subject) throws EmailException {
+    try {
+      msg.setSubject(subject, "utf-8");
+    } catch (MessagingException e) {
+      throw new EmailException(e);
+    }
+  }
+  
+  public void setSubject(String subject, String subjectEncoding) throws EmailException {
+    try {
+      msg.setSubject(subject, subjectEncoding);
+    } catch (MessagingException e) {
+      throw new EmailException(e);
+    }
+  }
+
+  public void addTextContent(String text) throws EmailException 
+  {
+    MimeBodyPart mbp1 = new MimeBodyPart();
+    try {
+      mbp1.setText(text, "utf-8");
+      multipartContent.addBodyPart(mbp1);
+    } catch (MessagingException e) {
+      throw new EmailException(e);
+    }
+  }
+  
+  public void addTextContent(String text, String encoding) throws EmailException 
+  {
+    MimeBodyPart mbp1 = new MimeBodyPart();
+    try {
+      mbp1.setText(text, encoding);
+      multipartContent.addBodyPart(mbp1);
+    } catch (MessagingException e) {
+      throw new EmailException(e);
+    }
+  }
+  
+  public void addHtmlContent(String html_text) throws EmailException 
+  {
+    try {
+      MimeBodyPart mbp1 = new MimeBodyPart();
+      mbp1.setContent(html_text, "text/html; charset=\"utf-8\"");
+      multipartContent.addBodyPart(mbp1);
+    } catch (MessagingException e) {
+      throw new EmailException(e);
+    }
+  }
+  
+  public void addHtmlContent(String html_text, String encoding) throws EmailException 
+  {
+    try {
+      MimeBodyPart mbp1 = new MimeBodyPart();
+      mbp1.setContent(html_text, "text/html; charset=\""+encoding+"\"");
+      multipartContent.addBodyPart(mbp1);
+    } catch (MessagingException e) {
+      throw new EmailException(e);
+    }
+  }
+  
+  public void addFileContent(String mime_type, String file_name, File content_file) throws EmailException 
+  {
+    try {
+      MimeBodyPart mbp2 = new MimeBodyPart();
+      mbp2.addHeader("Content-Type", mime_type + "; name=\"" + file_name + "\"");
+      mbp2.attachFile(content_file);
+      multipartContent.addBodyPart(mbp2);
+    } catch (MessagingException e) {
+      throw new EmailException(e);
+    } catch (IOException e) {
+      throw new EmailException(e);
+    }
+  }
+
+  public void addFileContent(String mime_type, String file_name, File content_file, String encoding) throws EmailException 
+  {
+    try {
+      MimeBodyPart mbp2 = new MimeBodyPart();
+      mbp2.addHeader("Content-Type", mime_type + "; name=\"" + file_name + "\"; charset=\""+encoding+"\"");
+      mbp2.attachFile(content_file);
+      multipartContent.addBodyPart(mbp2);
+    } catch (MessagingException e) {
+      throw new EmailException(e);
+    } catch (IOException e) {
+      throw new EmailException(e);
+    }
+  }
+
+  private InternetAddress[] makeAddresses(List<String> users) throws AddressException {
+    InternetAddress[] addresses = new InternetAddress[users.size()];
+    int i = 0;
+    for (String user: users) {
+      addresses[i++] = new InternetAddress(user);
+    }
+    return addresses;
+  }
+  
+
+  public void send (String [] toAddresses) throws EmailException 
+  {
+    try {
+      if (toAddresses!=null) {
+        addTo(toAddresses);
+      }
+      
+      // Préparation du message
+      if (toReceivers.size()>0) {
+        InternetAddress[] emailToAddresses = makeAddresses(toReceivers);
+        msg.setRecipients(javax.mail.Message.RecipientType.TO, emailToAddresses);
+      }
+      if (ccReceivers.size()>0) {
+        InternetAddress[] emailCcAdresses = makeAddresses(ccReceivers);
+        msg.setRecipients(javax.mail.Message.RecipientType.CC, emailCcAdresses);
+      }
+      if (bccReceivers.size()>0) {
+        InternetAddress[] emailBccAdresses = makeAddresses(bccReceivers);
+        msg.setRecipients(javax.mail.Message.RecipientType.BCC, emailBccAdresses);
+      }
+
+      msg.setSentDate(new java.util.Date());
+      
+      // Envoi
+      msg.setContent(multipartContent);
+      javax.mail.Transport.send(msg);
+    } catch (MessagingException e) {
+      throw new EmailException(e);
+    }
+  }
+
+  // Ancienne interface
+  @Deprecated
   public Email (javax.mail.Session session, String from_user, String to_user, String email_subject) throws MessagingException {
     this(session, from_user, new String[]{to_user}, email_subject);
   }
   
+  @Deprecated
   public Email (javax.mail.Session session, String from_user, String[] to_users, String email_subject) throws MessagingException {
     this(session, from_user, to_users, null, null, email_subject);
   }
   
+  @Deprecated
   public Email (javax.mail.Session session, String from_user, String[] to_users, String[] cc_users, String[] bcc_users, String email_subject) throws MessagingException {
 
     msg = new MimeMessage(session);
     emailFrom = from_user;
-    if (to_users!=null) {
-      emailToAddresses = makeAddresses(to_users);
-    }
-    if (cc_users!=null) {
-      emailCcAdresses = makeAddresses(cc_users);
-    }
-    if (bcc_users!=null) {
-      emailBccAdresses = makeAddresses(bcc_users);
-    }
     emailSubject = email_subject;
     
     msg.setFrom(new InternetAddress(emailFrom));
     
-    if (emailToAddresses!=null && emailToAddresses.length>0) {
+    if (to_users!=null && to_users.length>0) {
+      InternetAddress[] emailToAddresses = makeAddresses(to_users);
       msg.setRecipients(javax.mail.Message.RecipientType.TO, emailToAddresses);
     }
-    if (emailCcAdresses!=null && emailCcAdresses.length>0) {
+    if (cc_users!=null && cc_users.length>0) {
+      InternetAddress[] emailCcAdresses = makeAddresses(cc_users);
       msg.setRecipients(javax.mail.Message.RecipientType.CC, emailCcAdresses);
     }
-    if (emailBccAdresses!=null && emailBccAdresses.length>0) {
+    if (bcc_users!=null && bcc_users.length>0) {
+      InternetAddress[] emailBccAdresses = makeAddresses(bcc_users);
       msg.setRecipients(javax.mail.Message.RecipientType.BCC, emailBccAdresses);
     }
-    msg.setSubject(emailSubject);
+    msg.setSubject(emailSubject /*, emailSubjectEncoding*/);
     msg.setSentDate(new java.util.Date());
     
     multipartContent = new MimeMultipart();
@@ -70,6 +237,7 @@ public class Email {
     return addresses;
   }
   
+  @Deprecated
   public void addContent(String text) throws MessagingException
   {
     MimeBodyPart mbp1 = new MimeBodyPart();
@@ -77,6 +245,7 @@ public class Email {
     multipartContent.addBodyPart(mbp1);
   }
   
+  @Deprecated
   public void addContentHtml(String html_text) throws MessagingException
   {
     MimeBodyPart mbp1 = new MimeBodyPart();
@@ -84,6 +253,7 @@ public class Email {
     multipartContent.addBodyPart(mbp1);
   }
   
+  @Deprecated
   public void addContentFile(String mime_type, String file_name, File content_file) throws MessagingException, IOException
   {
     MimeBodyPart mbp2 = new MimeBodyPart();
@@ -98,6 +268,7 @@ public class Email {
     return StringEscapeUtils.escapeHtml4(txt);
   }
   
+  @Deprecated
   public void send () throws MessagingException
   {
     msg.setContent(multipartContent);

@@ -166,8 +166,8 @@ public class Email {
       if (toAddresses!=null) {
         addTo(toAddresses);
       }
-      
       // Préparation du message
+      msg.setFrom(new InternetAddress(emailFrom));
       if (toReceivers.size()>0) {
         InternetAddress[] emailToAddresses = makeAddresses(toReceivers);
         msg.setRecipients(javax.mail.Message.RecipientType.TO, emailToAddresses);

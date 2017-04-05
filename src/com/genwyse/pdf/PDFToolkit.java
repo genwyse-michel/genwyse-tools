@@ -387,6 +387,8 @@ public class PDFToolkit extends Tool {
       if (in_page % 2 == 1) in_page += delta_page;
       delta_page += delta_page;
       break;
+    case ALL:
+      break;
     }
 
     in_page -= delta_page;

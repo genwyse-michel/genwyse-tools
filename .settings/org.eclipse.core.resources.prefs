@@ -1,4 +1,5 @@
 eclipse.preferences.version=1
+encoding//src/com/genwyse/jdbc=UTF-8
 encoding//src/com/genwyse/tools/RessourceProperties.java=ISO-8859-1
 encoding/src=ISO-8859-1
 encoding/src-test=UTF-8

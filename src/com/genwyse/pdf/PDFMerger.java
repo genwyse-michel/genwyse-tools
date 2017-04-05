@@ -17,7 +17,6 @@ import com.itextpdf.text.pdf.PdfAction;
 import com.itextpdf.text.pdf.PdfContentByte;
 import com.itextpdf.text.pdf.PdfDestination;
 import com.itextpdf.text.pdf.PdfImportedPage;
-import com.itextpdf.text.pdf.PdfName;
 import com.itextpdf.text.pdf.PdfOutline;
 import com.itextpdf.text.pdf.PdfReader;
 import com.itextpdf.text.pdf.PdfWriter;
@@ -90,7 +89,7 @@ public class PDFMerger {
 
     pageFormat = page_format;
     if (font_size!=0) {
-      fontSize = fontSize;
+      fontSize = font_size;
     }
     if (pageFormat!=null && !"".equals(pageFormat)) {
       try {

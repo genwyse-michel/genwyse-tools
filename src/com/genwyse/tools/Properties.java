@@ -3,6 +3,10 @@ package com.genwyse.tools;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.util.Enumeration;
+import java.util.LinkedList;
+import java.util.List;
 
 import org.apache.log4j.Logger;
 
@@ -18,24 +22,57 @@ public class Properties extends java.util.Properties {
 	private long lastConfigFileCheckTime = 0;
 	private long deltaConfigFileCheckTime = 3600000;
   protected String propPrefix = "";
+  private boolean autoReload = false;
+  private String encoding = "ISO-8859-1";
+
+  public File getPropertyFile() {
+    return propertyFile;
+  }
 
   public Properties (long delta_check)
   {
-    this (null, -1);
+    this (null, -1, false);
+  }
+  
+  public Properties (long delta_check, boolean auto_reload)
+  {
+    this (null, -1, auto_reload);
   }
   
   public Properties (File prop_file)
   {
-    this (prop_file, -1);
+    this (prop_file, null, -1, false);
   }
   
-	public Properties (File prop_file, long delta_check)
+  public Properties (File prop_file, String encoding)
+  {
+    this (prop_file, encoding, -1, false);
+  }
+  
+  public Properties (File prop_file, long delta_check)
+  {
+    this (prop_file, null, delta_check, false);
+  }
+  
+  public Properties (File prop_file, long delta_check, boolean auto_reload)
+  {
+    this(prop_file, null, delta_check, auto_reload);
+  }
+  
+	public Properties (File prop_file, String encoding, long delta_check, boolean auto_reload)
 	{
+    setEncoding(encoding);
 		propertyFile = prop_file;
 		setDelta (delta_check);
+		setAutoReload(auto_reload);
 		logger.debug("Le fichier de configuration est:" + prop_file + " Tempo="+deltaConfigFileCheckTime);
 	}
 	
+  public String getPropPrefix ()
+  {
+    return propPrefix;
+  }
+  
   public void setPropPrefix (String pref)
   {
     propPrefix = pref;
@@ -75,19 +112,18 @@ public class Properties extends java.util.Properties {
 		// Load the property file
 		if (propertyFile!= null && propertyFile.exists()) {
 	
-	    FileInputStream fis = null;
-	      
+	    InputStreamReader rdr = null;
 	    try {
-        fis = new FileInputStream(propertyFile);
-        load(fis);
-        logger.info("Load property file " + propertyFile.getName());
+	      rdr = new InputStreamReader(new FileInputStream(propertyFile), encoding);
+        load(rdr);
+        logger.debug("Load property file " + propertyFile.getName());
         return true;
       } catch (IOException e) {
         logger.error("ExtensionsBeanSetupTask could not load properties; ignoring", e);
         return false;
       } finally {
-        if (fis != null) try { 
-        	fis.close(); 
+        if (rdr != null) try { 
+          rdr.close(); 
         } catch (IOException e) { } 
       }
     }
@@ -96,9 +132,27 @@ public class Properties extends java.util.Properties {
 		}
   }
   
+  public List<String> findPropertyNames(String propPrefix) {
+    if (this.propPrefix.length()>0) {
+      propPrefix = this.propPrefix + propPrefix;
+    }
+    List<String> propNames = new LinkedList<String> ();
+    Enumeration<?> propEnum = this.propertyNames();
+    while (propEnum.hasMoreElements()) {
+      String propName = propEnum.nextElement().toString();
+      if (propName.startsWith(propPrefix)) {
+        propNames.add(propName);
+      }
+    }
+    return propNames;
+  }
+  
   public String getProperty (String prop)
   {
-    if (prop.length()==0) {
+    if (autoReload) {
+      reloadProperties();
+    }
+    if (propPrefix.length()==0) {
       return super.getProperty(prop);
     }
     String s = super.getProperty(propPrefix + prop);
@@ -110,7 +164,6 @@ public class Properties extends java.util.Properties {
   
   public String getProperty (String prop, String def)
   {
-    if (this==null) return def;
     String s = (String) getProperty(prop);
     if (s==null) return def;
     return (String) getProperty(prop);
@@ -156,7 +209,25 @@ public class Properties extends java.util.Properties {
     return v;
   }
   
+  public boolean isAutoReload() {
+    return autoReload;
+  }
+
+  public void setAutoReload(boolean autoReload) {
+    this.autoReload = autoReload;
+  }
   
+  public String getEncoding() {
+    return encoding;
+  }
+
+  public void setEncoding(String encoding) {
+    if (encoding!=null && !"".equals(encoding) && !encoding.equals(this.encoding)) {
+      this.encoding = encoding;
+      loadProperties ();
+    }
+  }
+
   public static void main (String [] args)
   {
   	logger.addAppender(new org.apache.log4j.ConsoleAppender(new org.apache.log4j.PatternLayout()));
@@ -175,4 +246,5 @@ public class Properties extends java.util.Properties {
 	  	props.reloadProperties();
   	}
   }
+
 }

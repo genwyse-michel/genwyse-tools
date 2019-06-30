@@ -15,7 +15,6 @@ public class Parameter {
   private boolean isMandatory;
   private String helpText;
   private boolean listInHelp;
-  private Class<Object> dataClass;
   private String commandLinePrefix;
   private int valueCount;
   private Pattern pattern = null;
@@ -278,6 +277,10 @@ public class Parameter {
   {
     String [] values = s.split(sep_regex);
     return Arrays.asList(values);
+  }
+  
+  public String toString() {
+    return "Parameter["+propertyName+"]";
   }
   
   private void testArgs (String [] args)

@@ -4,19 +4,14 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.Serializable;
-import java.io.StringBufferInputStream;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.Enumeration;
-import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.ListIterator;
-import java.util.Locale;
 import java.util.Properties;
 
 /*
@@ -28,23 +23,17 @@ import net.docubase.rheatoolkit.RheaToolkitException;
 */
 import org.apache.log4j.Logger;
 
-import com.genwyse.pdf.PDFToolkit;
-
 public abstract class Tool {
 
 	/**
-	 * @param args : paramètres en ligne de commande
+	 * @param args : paramétres en ligne de commande
 	 * 
-	 * -conf : fichier de configuration (optionnel)
-	 * -user : utilisateur Docubase (optionnel)
-	 * -pass : mot de passe Docubase (optionnel)
-	 * 
-	 * 
-	 * 
+	 * -conf        : fichier de configuration (optionnel)
 	 * 
 	 */
 
   private static final Logger logger = Logger.getLogger(Tool.class);
+  protected String toolPrefix = ""; // Préfixe des options pour l'outil
   protected Properties properties = null;
   protected LinkedList<String> files = new LinkedList<String> ();
   protected Parameters toolParameters = null;
@@ -52,26 +41,22 @@ public abstract class Tool {
   protected int errorCount = 0;
   protected String configPath = null;
 
-  protected static final String propUser = "user";
-  protected static final String propPass = "pass";
-  protected static final String propService = "service.access";
-  protected static final String propTmp = "tmp";
-  protected static final String propLocale = "locale";
+  protected static final String propToolPrefix = "tool-prefix";
   protected static final String propLogPrefix = "log-prefix";
-  protected static final String propViewType = "view.type";
   protected static final String propForceError = "force-error";
-
-  static protected Parameters classParameters = new Parameters (new Parameter[] {
+  
+  protected static Parameters classParameters = new Parameters (new Parameter[] {
+      new Parameter (propToolPrefix, false, "", "Préfixe des options", false),
       new Parameter (propLogPrefix, false, "", "Préfixe des logs", false),
       new Parameter (propForceError, false, "", "Force la génération d'une erreur pour test", false, 0, "-", null),
   });
   
   // Exemple dans une classe dérivée :
-  //   static protected Parameters classParameters = new Parameters (
+  //   protected static Parameters classParameters = new Parameters (
   //      Tool.classParameters, 
   //      new Parameter[] {
   //        ...
-  //      }};
+  //      });
   //   public void execute() throws ToolException {
   //     ...
   //   }
@@ -99,17 +84,29 @@ public abstract class Tool {
     }
   }
   
+  protected String getArgName(String argName) {
+    if (!"".equals(toolPrefix)) {
+      String optionPrefix = "-"+toolPrefix;
+      if (argName.startsWith(optionPrefix)) {
+        return "-" + argName.substring(optionPrefix.length());
+      }
+    }
+    return argName;
+  }
+  
+ 
 	public boolean processArgs (String[] args) throws IOException {
 	  boolean res = true;
 	  List<String> args_collection = Arrays.asList(args);
 	  for (ListIterator<String> i=args_collection.listIterator(); i.hasNext();) {
 	    String arg = i.next();
-	    if ("-conf".equals(arg) && i.hasNext()) {
+	    String argName = getArgName(arg);
+	    if ("-conf".equals(argName) && i.hasNext()) {
 	      // Lire la config
 	      String conf_path = i.next();
 	      readConfig(conf_path);
 	    }
-	    else if (toolParameters.findOption(arg)!=null) {
+	    else if (toolParameters.findOption(argName)!=null) {
         Parameter p = toolParameters.findOption(arg);
         String prop_name = p.getPropertyName();
         String property_value = p.parseValue(i, toolParameters);
@@ -132,6 +129,23 @@ public abstract class Tool {
 	  return res;
 	}
 	
+  public String getOptioname(String propertyName) {
+    if (!"".equals(toolPrefix)) {
+      propertyName = "-" + toolPrefix + "-" + propertyName;
+    }
+    else {
+      propertyName = "-" + propertyName;;
+    }
+    return propertyName;
+  }
+  
+	public String getPropertyName(String propertyName) {
+	  if (!"".equals(toolPrefix)) {
+	    propertyName = toolPrefix + "." + propertyName;
+	  }
+	  return propertyName;
+	}
+	
 	public boolean checkProperties () throws ToolException
 	{
 	  boolean ok = true;
@@ -139,7 +153,7 @@ public abstract class Tool {
     while (e.hasMoreElements()) {
       Parameter p = e.nextElement();
       String pn = p.getPropertyName();
-      String pv = properties.getProperty(pn);
+      String pv = getProperty(pn);
       if (p.isMandatory()) {
         // Vérifie si la valeur est renseignée
         if (pv==null) {
@@ -165,14 +179,21 @@ public abstract class Tool {
 	  help (false);
 	}
 	
-	public void help (boolean show_all)
+	public void help (boolean showAll) {
+	  help(true, showAll);
+	}
+	
+	public void help (boolean withHeader, boolean showAll)
 	{
-	  System.out.println ("Options :");
-	  System.out.println("  -conf : fichier de configuration");
+	  if (withHeader) {
+	    System.out.println ("Options :");
+	    System.out.println("  " + getOptioname("conf") + " : fichier de configuration");
+	  }
+	  
     Enumeration<Parameter> e = toolParameters.elements();
     while (e.hasMoreElements()) {
       Parameter p = e.nextElement();
-      if (show_all ||p.isListInHelp()) {
+      if (showAll ||p.isListInHelp()) {
         String mand = "";
         if (p.isMandatory()) {
           mand = " (obligatoire)";
@@ -181,25 +202,43 @@ public abstract class Tool {
         if (p.getDefault()!=null) {
           def_val = "["+p.getDefault()+"]";
         }
-        System.out.println("  "+p.getCommandLineName()+def_val+mand+" : "+p.getHelpText());
+        
+        System.out.println("  "+getOptioname(p.getPropertyName())+def_val+mand+" : "+p.getHelpText());
       }
     }
 	}
 	
-	public Tool (Parameters parameters, String default_properties_path) throws IOException {
+	public Tool (String toolPrefix, Parameters parameters, String default_properties_path) throws IOException {
     properties = new Properties (); 
+    setToolPrefix(toolPrefix);
+    
     setParameters (parameters);   
     readConfig (default_properties_path);
     logPrefix = getProperty (propLogPrefix);
-}
+  } 
 	
-	public Tool (Parameters parameters, Properties default_properties) {
+	public Tool (String toolPrefix, Parameters parameters, Properties defaultProperties) {
+    properties = (Properties) defaultProperties.clone();
+	  setToolPrefix(toolPrefix);
     setParameters (parameters);   
-	  properties = (Properties) default_properties.clone();
 	}
 	
+  public Tool (Parameters parameters, String default_properties_path) throws IOException {
+    this ("", parameters, default_properties_path);
+  }
+  
+  public Tool (Parameters parameters, Properties defaultProperties) {
+    this("", parameters, defaultProperties);
+  }
+  
 	public Tool () {
-	  this (null, new Properties());
+	  this ("", null, new Properties());
+	}
+	
+	public void setToolPrefix(String toolPrefix) {
+	  if (!"".equals(toolPrefix) && !this.toolPrefix.equals(toolPrefix)) {
+	    this.toolPrefix = toolPrefix;
+	  }
 	}
 	
 	public void setParameters (Parameters parameters)
@@ -233,6 +272,9 @@ public abstract class Tool {
       String class_name = class_info[class_info.length-1];
       readConfig (class_name + ".properties");
     }
+    // Préfixe des options
+    setToolPrefix(getProperty(propToolPrefix));
+    
     logPrefix = getProperty (propLogPrefix);
     return checkProperties ();
 	}
@@ -241,7 +283,11 @@ public abstract class Tool {
 	}
 	
 	public String getProperty (String pn) {
-	  if (properties.containsKey(pn)) {
+	  String prefixedProperty = getPropertyName(pn);
+    if (properties.containsKey(prefixedProperty)) {
+      return properties.getProperty(prefixedProperty);
+    }
+    else if (properties.containsKey(pn)) {
 	    return properties.getProperty(pn);
 	  }
 	  else {
@@ -312,10 +358,8 @@ public abstract class Tool {
       tool.errorCount++;
       e.printStackTrace();
     } catch (InstantiationException e) {
-      tool.errorCount++;
       e.printStackTrace();
     } catch (IllegalAccessException e) {
-      tool.errorCount++;
       e.printStackTrace();
     } catch (ToolException e) {
       tool.errorCount++;
@@ -325,17 +369,22 @@ public abstract class Tool {
       e.printStackTrace();
     }
     finally {
-      // Pour forcer une erreur en test d'intégration
-      if (tool.getBooleanProperty(propForceError)) {
-        logger.error("Erreur forcée par "+propForceError);
-        tool.errorCount++;
-      }
-      logger.info(tool.getLogPrefix() + "Fin du traitement " + fmt.format(new Date()));
-      if (tool.errorCount==0) {
-        logger.info(tool.getLogPrefix() + "OK");
+      if (tool!=null) { // Quand on peut récupérer des infos dans tool
+        // Pour forcer une erreur en test d'intégration
+        if (tool.getBooleanProperty(propForceError)) {
+          logger.error("Erreur forcée par "+propForceError);
+          tool.errorCount++;
+        }
+        logger.info(tool.getLogPrefix() + "Fin du traitement " + fmt.format(new Date()));
+        if (tool.errorCount==0) {
+          logger.info(tool.getLogPrefix() + "OK");
+        }
+        else {
+          logger.info(tool.getLogPrefix() + "ERREUR");
+        }
       }
       else {
-        logger.info(tool.getLogPrefix() + "ERREUR");
+        logger.fatal("L'outil n'a pas pu être initialisé");
       }
     }
 	}

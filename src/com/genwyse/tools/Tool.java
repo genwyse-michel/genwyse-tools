@@ -86,7 +86,7 @@ public abstract class Tool {
   
   protected String getArgName(String argName) {
     if (!"".equals(toolPrefix)) {
-      String optionPrefix = "-"+toolPrefix;
+      String optionPrefix = "-"+toolPrefix + "-";
       if (argName.startsWith(optionPrefix)) {
         return "-" + argName.substring(optionPrefix.length());
       }
@@ -107,8 +107,8 @@ public abstract class Tool {
 	      readConfig(conf_path);
 	    }
 	    else if (toolParameters.findOption(argName)!=null) {
-        Parameter p = toolParameters.findOption(arg);
-        String prop_name = p.getPropertyName();
+        Parameter p = toolParameters.findOption(argName);
+        String prop_name = getPropertyName(p.getPropertyName());
         String property_value = p.parseValue(i, toolParameters);
         properties.setProperty(prop_name, property_value);
       }

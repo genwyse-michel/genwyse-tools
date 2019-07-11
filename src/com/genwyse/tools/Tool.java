@@ -9,10 +9,13 @@ import java.text.SimpleDateFormat;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.Enumeration;
+import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.ListIterator;
+import java.util.Map;
 import java.util.Properties;
+import java.util.TreeSet;
 
 /*
 import net.docubase.am.client.exception.AMException;
@@ -40,15 +43,18 @@ public abstract class Tool {
   protected String logPrefix = "";
   protected int errorCount = 0;
   protected String configPath = null;
+  protected Map<String,Boolean> loadedConfigs = new HashMap<String,Boolean>();
 
   protected static final String propToolPrefix = "tool-prefix";
   protected static final String propLogPrefix = "log-prefix";
   protected static final String propForceError = "force-error";
+  protected static final String propListOptions = "list-options";
   
   protected static Parameters classParameters = new Parameters (new Parameter[] {
       new Parameter (propToolPrefix, false, "", "Préfixe des options", false),
       new Parameter (propLogPrefix, false, "", "Préfixe des logs", false),
       new Parameter (propForceError, false, "", "Force la génération d'une erreur pour test", false, 0, "-", null),
+      new Parameter (propListOptions, false, null, "Affiche les options", true),
   });
   
   // Exemple dans une classe dérivée :
@@ -77,7 +83,23 @@ public abstract class Tool {
       stream = this.getClass().getClassLoader().getResourceAsStream(config_path);
     }
     if (stream!=null) {
-      properties.load(stream);
+      loadedConfigs.put(configPath,Boolean.TRUE);
+      Properties otherProperties = new Properties();
+      otherProperties.load(stream);
+      /*
+      for (Object key : otherProperties.keySet()) {
+        if (!properties.containsKey(key) || properties.get(key)==null || "".equals(properties.get(key))) {
+          properties.put(key,otherProperties.get(key));
+        }
+      }
+      */
+      if (otherProperties.containsKey("conf")) {
+        String nextConfigPath = otherProperties.getProperty("conf");
+        if (!loadedConfigs.containsKey(nextConfigPath)) {
+          readConfig(nextConfigPath);
+        }
+      }
+      properties.putAll(otherProperties); // Les premières lues sont prioritaires et écrasent les autres
     }
     else {
       logger.info("Pas de fichier de propriétés "+config_path);
@@ -208,6 +230,18 @@ public abstract class Tool {
     }
 	}
 	
+	public void logOptions(Logger logger) {
+	  TreeSet<String> sortedOptionKeys = new TreeSet<String>();
+	  for (Object key: properties.keySet()) {
+	    sortedOptionKeys.add(key.toString());
+	  }
+    logger.info("Liste des options:");
+	  for (String key: sortedOptionKeys) {
+	    logger.info("  "+key+" = "+properties.getProperty(key));
+	  }
+	  
+	}
+	
 	public Tool (String toolPrefix, Parameters parameters, String default_properties_path) throws IOException {
     properties = new Properties (); 
     setToolPrefix(toolPrefix);
@@ -233,6 +267,9 @@ public abstract class Tool {
   
 	public Tool () {
 	  this ("", null, new Properties());
+	}
+	public String getToolPrefix() {
+	  return toolPrefix;
 	}
 	
 	public void setToolPrefix(String toolPrefix) {

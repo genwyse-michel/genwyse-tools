@@ -36,7 +36,7 @@ public class Parameter {
   }
   public Parameter(String prop_name, boolean is_mandatory, String default_value, String help_text, boolean list_in_help, int value_count, String cmdline_prefix, String value_pattern) {
     commandLinePrefix = cmdline_prefix == null ? defaultCommandLinePrefix : cmdline_prefix;
-    commandLineName = commandLinePrefix + prop_name;
+    commandLineName = commandLinePrefix + prop_name.replaceAll("\\.", "-");
     propertyName = prop_name;
     defaultValue = default_value;
     isMandatory = is_mandatory;

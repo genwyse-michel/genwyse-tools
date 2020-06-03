@@ -9,6 +9,7 @@ import javax.mail.internet.InternetAddress;
 import javax.mail.internet.MimeBodyPart;
 import javax.mail.internet.MimeMessage;
 import javax.mail.internet.MimeMultipart;
+import javax.mail.internet.MimeUtility;
 
 import org.apache.commons.lang3.StringEscapeUtils;
 
@@ -37,7 +38,7 @@ public class Email {
     
     msg.setFrom(new InternetAddress(emailFrom));
     msg.setRecipients(javax.mail.Message.RecipientType.TO, emailToAddresses);
-    msg.setSubject(emailSubject);
+    msg.setSubject(emailSubject, "utf-8");
     msg.setSentDate(new java.util.Date());
     
     multipartContent = new MimeMultipart();
@@ -46,6 +47,7 @@ public class Email {
   public void addContent(String text) throws MessagingException
   {
     MimeBodyPart mbp1 = new MimeBodyPart();
+    mbp1.addHeader("Content-Transfer-Encoding", "8bit");
     mbp1.setText(text);
     multipartContent.addBodyPart(mbp1);
   }
@@ -53,15 +55,37 @@ public class Email {
   public void addContentHtml(String html_text) throws MessagingException
   {
     MimeBodyPart mbp1 = new MimeBodyPart();
-    mbp1.setContent(html_text, "text/html");
+    
+    mbp1.addHeader("Content-Transfer-Encoding", "8bit");
+    mbp1.setContent(html_text, "text/html; charset=utf-8");
     multipartContent.addBodyPart(mbp1);
   }
   
   public void addContentFile(String mime_type, String file_name, File content_file) throws MessagingException, IOException
   {
+	  addContentFile(mime_type, null, file_name, content_file);
+  }
+  
+  public void addContentFileInline(String mime_type, String content_id, String file_name, File content_file) throws MessagingException, IOException
+  {
+	  String enc_filename = MimeUtility.encodeText(file_name);
+	  addContentFile(mime_type, new String [] { 
+			  "Content-Disposition: inline; filename=\"" + enc_filename +"\"",
+			  "Content-ID: <" + content_id + ">"
+	  	}, file_name, content_file);
+  }
+  
+  public void addContentFile(String mime_type, String [] headers, String file_name, File content_file) throws MessagingException, IOException
+  {
     MimeBodyPart mbp2 = new MimeBodyPart();
-    mbp2.addHeader("Content-Type", mime_type + "; name=\"" + file_name + "\"");
+    String enc_filename = MimeUtility.encodeText(file_name);
+    if (headers!=null) {
+    	for (String h: headers) {
+			mbp2.addHeaderLine(h);
+    	}
+    }
     mbp2.attachFile(content_file);
+    mbp2.setHeader("Content-Type", mime_type + "; name=\"" + enc_filename + "\"");
     multipartContent.addBodyPart(mbp2);
     
   }

@@ -46,11 +46,12 @@ public class EmailServer {
   
   public void setSSLAuth()
   {
-    if (!addSecurityProviderDone) {
-      int res = java.security.Security.addProvider(new com.sun.net.ssl.internal.ssl.Provider());
-      System.err.println ("ReportServlet: addProvider com.sun.net.ssl.internal.ssl.Provider = "+res);
-      addSecurityProviderDone = true;
-    }
+	// A voir: ceci n'est plus permis à la compilation
+	// if (!addSecurityProviderDone) {
+	//   int res = java.security.Security.addProvider(new com.sun.net.ssl.internal.ssl.Provider());
+	//   System.err.println ("EmailServer: addProvider com.sun.net.ssl.internal.ssl.Provider = "+res);
+	//   addSecurityProviderDone = true;
+	// }
     props.put("mail.smtp.socketFactory.class", "javax.net.ssl.SSLSocketFactory");
     props.put("mail.smtp.socketFactory.fallback", "false");
     

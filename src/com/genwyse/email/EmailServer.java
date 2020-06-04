@@ -44,6 +44,16 @@ public class EmailServer {
     }
   }
   
+  public void setStartTLS (boolean with_start_tls)
+  {
+    if (with_start_tls) {
+      props.put("mail.smtp.starttls.enable", "true");
+    }
+    else {
+      props.put("mail.smtp.starttls.enable", "false");
+    }
+  }
+  
   public void setSSLAuth()
   {
 	// A voir: ceci n'est plus permis à la compilation

@@ -2,8 +2,11 @@ package com.genwyse.email;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.UnsupportedEncodingException;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javax.mail.MessagingException;
 import javax.mail.internet.AddressException;
@@ -11,6 +14,7 @@ import javax.mail.internet.InternetAddress;
 import javax.mail.internet.MimeBodyPart;
 import javax.mail.internet.MimeMessage;
 import javax.mail.internet.MimeMultipart;
+import javax.mail.internet.MimeUtility;
 
 import org.apache.commons.lang3.StringEscapeUtils;
 
@@ -27,6 +31,7 @@ public class Email {
   //private InternetAddress[] emailBccAdresses = null;
   private String emailSubject;
   javax.mail.Multipart multipartContent;
+  private Pattern mailToPattern = Pattern.compile("(.*)\\s+(<[^>]+>)");
 
   // Nouvelle interface
   public Email (EmailServer server, String fromUser) {
@@ -35,7 +40,25 @@ public class Email {
     multipartContent = new MimeMultipart();
   }
   
+  private String encodeRecipient(String user) {
+    // Le nom personnel du destinataire doit être encodé MIME RFC 2047
+    Matcher m = mailToPattern.matcher(user);
+    if (m.matches()) {
+      String userName = m.group(1);
+      String address = m.group(2);
+      try {
+        
+        userName = MimeUtility.encodeText(userName);
+        user = userName + " " + address;
+      } catch (UnsupportedEncodingException e) {
+        e.printStackTrace();
+      }
+    }
+    return user;
+  }
+  
   public void addTo(String user) {
+    user = encodeRecipient(user);
     toReceivers.add(user);
   }
   public void addTo(String[] users) {
@@ -45,6 +68,7 @@ public class Email {
   }
   
   public void addCc(String user) {
+    user = encodeRecipient(user);
     ccReceivers.add(user);
   }
   public void addCc(String[] users) {
@@ -54,6 +78,7 @@ public class Email {
   }
   
   public void addBcc(String user) {
+    user = encodeRecipient(user);
     bccReceivers.add(user);
   }
   public void addBcc(String[] users) {

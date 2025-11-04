@@ -39,9 +39,9 @@
           <execution>
             <phase>install</phase>
             <configuration>
-              <tasks>
+              <target>
                 <copy file="target/genwyse-tools-${project.version}.jar" tofile="${basedir}/dist/genwyse-tools-${project.version}.jar"/>
-              </tasks>
+              </target>
             </configuration>
             <goals>
               <goal>run</goal>
